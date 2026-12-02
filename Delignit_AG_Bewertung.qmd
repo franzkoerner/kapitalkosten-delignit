@@ -1,0 +1,2160 @@
+---
+format:
+  pdf:
+    echo: false
+    number-sections: true
+    include-in-header:
+      text: |
+        \usepackage[official]{eurosym}
+        \usepackage{tabularx}
+        \usepackage{float}
+        \usepackage{booktabs}
+        \hyphenation{
+          Markt-risiko-prämie
+          Markt-risiko-prä-mien
+          Markt-kapita-lisie-rung
+          Eigen-kapital-kosten
+          Fremd-kapital-kosten
+          Kapital-kosten-be-rech-nung
+          Ver-gleichs-grup-pen-an-satz
+          Zins-deckungs-grad
+          ver-folgt
+          er-wähnte
+          Para-meter
+        }
+        \usepackage{times}
+        \usepackage{calc}
+        \makeatletter
+        \def\fps@table{H}
+        \def\fps@figure{H}
+        \makeatother
+        \newfontface\BoldFont{NewCM10-Bold.otf}
+        \AtBeginDocument{
+          \setlength{\parindent}{0.4cm}
+          \setlength{\parskip}{0pt}
+        }
+        \renewcommand{\footnotesize}{\fontsize{8pt}{10pt}\selectfont}
+    toc: false
+    toc-depth: 3
+    geometry: "top=3cm, bottom=3cm, right=3cm, left=4cm"
+    fontsize: 12pt
+    linestretch: 1.5
+    titlepage: true
+    titlepage-rule-height: 2    
+    titlepage-rule-color: "FFFFFF"
+    titlepage-text-color: "FFFFFF"
+    colorlinks: false
+lang: de
+csl: hochschule-pforzheim-mit-doi.csl
+bibliography: literature.bib
+---
+
+```{r}
+#| output: false
+#| include: false
+#| label: setup-packages
+
+# benötigte Pakete laden
+
+library(tidyverse)
+library(here)
+library(patchwork)
+library(scales)
+library(ggrepel)
+library(tidyquant)
+library(modelsummary)
+library(knitr)
+library(kableExtra)
+library(showtext)
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  fig.width = 7,
+  fig.height = 4,
+
+# Warnungen im PDF output unterbinden
+
+  warning = FALSE,
+
+# Lademeldungen unterdrücken
+
+  message = FALSE
+)
+
+# Tabellenoutput als LaTeX
+
+options(knitr.table.format = "latex")
+
+# Schriftarten laden
+
+font_add("NewCM10", here("fonts", "NewCM10-Regular.otf"))
+font_add("NewCM10-Bold", here("fonts", "NewCM10-Bold.otf"))
+
+# Gleiche Schriftart für ggplot Grafiken erzwingen
+showtext_auto()
+```
+
+<!-- Titelbildgestaltung -->
+
+```{=latex}
+\thispagestyle{empty}
+\begin{center}
+
+{\large \BoldFont SEMINARARBEIT}\\[1.7cm]
+
+{\normalsize im Rahmen des Seminars zur Vorbereitung der Bachelorarbeit}\\[1.7cm]
+
+{\normalsize über das Thema:}\\[1cm]
+
+{\Large \BoldFont Kapitalkostenberechnung der Delignit AG}\\[1.7cm]
+
+{\normalsize Betreuer: Prof. Dr. Jörg Laitenberger}\\[2cm]
+
+{\normalsize vorgelegt an der}\\[0.2cm]
+{\normalsize Martin-Luther-Universität}\\[0.2cm]
+{\normalsize Halle-Wittenberg}\\[1cm]
+
+\begin{tabular}{@{}l@{}}
+von: Franz Körner \\[0.2cm]
+\end{tabular}\\[1.7cm]
+
+{\normalsize Abgabetermin: 03.06.2026}
+
+\end{center}
+\newpage
+
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+\thispagestyle{empty}
+\section*{Abstract}
+Die nachfolgende Arbeit ermittelt die Kapitalkosten der Delignit AG, bestehend aus Eigen- und Fremdkapitalkosten zum Stichtag 01.01.2026 und bildet damit die Grundlage für eine spätere Discounted Cashflow Bewertung der Unternehmung. Hierbei spielten vor allem die strukturellen Besonderheiten wie die geringe Marktkapitalisierung der Aktiengesellschaft eine große Rolle. Um die Kapitalkosten zu berechnen, wurde als erstes der risikolose Zinssatz $r_f$ mithilfe von deutschen Staatsanleihen hergeleitet, welche die Grundlage für die Fremdkapitalkosten $r_d$ in Kombination mit einem geschätzten Risikoaufschlag bilden. Hierauf folgend wurden die Eigenkapitalkosten $k_{EK}$ bestimmt, welche durch die hergeleitete Marktrisikoprämie $MRP$ und ein evidenzbasiertes Marktbeta $\beta_{EK}$ errechnet wurden. 
+
+Den Berechnungen folgend ergab sich ein risikoloser Stichtagszins von $r_f = 3,25 \, \%$, Fremdkapitalkosten von $r_d = 3,65 \, \%$, beinhaltend einen Risikoaufschlag von $0,40\%$. Des Weiteren eine Marktrisikoprämie von $MRP = 5,08 \, \%$, welche auf einer 25-jährigen DAX-Rendite basiert. Dabei wurde der gemittelte historische risikolose Zins $r_f = 2,90 \, \%$ über den gleichen Zeitraum abgezogen, um ein konsistentes Ergebnis zu erhalten. Aufgrund von fehlender Liquidität wurde ein Vergleichsgruppenansatz verwendet, wobei fünf der sieben Unternehmen in einem Zeitraum von fünf Jahren gegen den DAX regressiert und in die Hauptberechnung aufgenommen wurden. Es berechneten sich Eigenkapitalkosten von $k_{EK} = 7,13 \, \%$.
+
+Mit einem Blick auf die Sensitivitätsanalyse, welche Ceteris-paribus Szenarien beleuchtet, zeigt sich, dass Variationen der spezifischen Auswahl an Unternehmen in der Vergleichsgruppe einen marginalen Effekt auf die Eigenkapitalkosten $k_{EK}$ haben mit einem Intervall von $k_{EK} \in [6{,}37\, \%; 7{,}49\, \, \%]$. Die Veränderung der Parameter zur Bestimmung der Marktrisikoprämie hatte den größten Effekt auf die Veränderung der Eigenkapitalkosten mit einer Spanne von $k_{EK} \in [6{,}86\, \%; 10{,}93\, \%]$. Eine Size-Prämie, welche bei Micro-Caps angenommen wird, erhöht dabei die Eigenkapitalkosten deutlich mit $k_{EK} \in [7{,}13\, \%; 11{,}13\, \, \%]$.
+\newpage
+
+\tableofcontents
+\newpage
+
+\listoffigures
+\newpage
+
+\listoftables
+\newpage
+
+\section*{Abkürzungsverzeichnis}
+\begin{tabbing}
+  \hspace{3cm} \= \kill
+  CAPM   \> Capital Asset Pricing Model \\
+  DAX    \> Deutscher Aktienindex \\
+  SDAX   \> Small-Cap-Index \\
+  DCF    \> Discounted Cashflow \\
+  EK     \> Eigenkapital \\
+  EBIT   \> Earnings Before Interest and Taxes \\
+  EBITDA \> Earnings Before Interest, Taxes, Depreciation and Amortization \\
+  FK     \> Fremdkapital \\
+  ICR    \> Interest Coverage Ratio (Zinsdeckungsgrad) \\
+  IDW    \> Institut der Wirtschaftsprüfer \\
+  MRP    \> Marktrisikoprämie \\
+\end{tabbing}
+\newpage
+
+\pagenumbering{arabic}
+\setcounter{page}{1}
+```
+
+# Einleitung
+
+Um ein Unternehmen bewerten zu können, ist die Bestimmung der Kapitalkosten ein zentraler Bestandteil. Die Delignit AG ist ein börsennotiertes Unternehmen, welches im Scale 30 (Performance) [Vgl. @deutsche_borse_ag_scale_2026] gelistet ist. Aufgrund der geringen Marktkapitalisierung [Vgl. @deutsche_borse_ag_delignit_2026] ist es schwer, standardisierte Berechnungen durchzuführen, weshalb Alternativansätze verwendet werden. Eine Einzelregression gegen den in der Arbeit gewählten DAX-Index ist somit nicht möglich, da die Illiquidität das in der Ausarbeitung zu berechnende $\beta$ nach unten verzerrt. Die Arbeit löst dies methodisch durch die Bildung einer Vergleichsgruppe.
+
+Das Ziel der Ausarbeitung ist es, spezifische Werte für die Eigen- und Fremdkapitalkosten der Delignit AG zu bestimmen, wobei die Berechnungen kritisch geprüft werden. Der 01.01.2026 wird hierbei als Stichtag und Ausgangslage der Berechnungen festgesetzt.
+
+Beginnend wird der risikolose Zinssatz $r_f$ bestimmt, welcher die Grundlage für die Fremdkapitalkosten bildet, die im darauffolgenden Abschnitt hergeleitet werden. Weiter werden die Eigenkapitalkosten $k_{EK}$ durch die Berechnung der Marktrisikoprämie $MRP$ und das Beta $\beta_{EK}$ der Delignit AG berechnet. Am Ende folgt eine Sensitivitätsanalyse, welche Abweichungen der Parameter beleuchtet, die Einfluss auf Eigenkapitalkosten haben. Abschließend beendet ein Fazit die Ausarbeitung.
+
+Die statistischen Berechnungen wurden in R ausgeführt, wobei finanzielle Zeitreihenberechnungen mit dem R-Paket tidyquant erfolgten und die zugrundeliegenden Daten von Yahoo Finance [Vgl. @yahoo_yahoo_2026] bezogen wurden.
+
+Zur Fehlersuche in Codeberechnungen und die Verfeinerung des Codes, Recherche von Literatur und Daten, sowie zur sprachlichen Unterstützung wurden die KI-Tools Gemini und Claude verwendet. Datenbeschaffung und -erhebung und die Analyse dieser Daten und die daraus resultierenden Entscheidungen wurden selbstständig getroffen.
+
+# Die Delignit AG
+
+Die Delignit AG ist eine Unternehmung, welche sich auf die Verarbeitung von Holzprodukten spezialisiert hat. Mit ihrem Sitz in Blomberg [Vgl. @delignit_ag_impressum_2026] sind sie ein zentraler Schlüsselzulieferer spezifischer Produkte wie Einbauteile und Komponenten im Bereich "Automotive" und "Technological Applications" [Vgl. @delignit_ag_geschaftsbericht_2025, 6]. Mit dem hauseigenen "Delignit-Werkstoff" auf Buchenholzbasis, stellt das Unternehmen ein umweltbilanzverbesserndes Substitut nicht nachwachsender Rohstoffe für Unternehmen zur Verfügung [Vgl. @delignit_ag_geschaftsbericht_2025, 6].
+
+# Ermittlung des risikolosen Zinssatzes
+
+## Datengrundlage und Methodik
+
+Der risikolose Zinssatz $r_f$ wird durch eine risikolose Anlage bestimmt, wobei angenommen wird, dass festverzinsliche Anleihen öffentlicher Hand als weitestgehend ausfallsicher und risikolos gelten. Als Komplexitätsreduktion wird der Drei-Monats-Durchschnitt der Zinsen von börsennotierten Bundeswertpapieren mit einer Laufzeit von 30 Jahren verwendet [Vgl. @kleeberg_valuation_services_gmbh_basiszinssatze_2026], um das "ewige Bestehen" der Unternehmung anzunähern. Die Daten wurden hierfür von der Deutschen Bundesbank [Vgl. @deutsche_bundesbank_zinsstruktur_2025] bezogen. Die angenäherte absolute Risikolosigkeit wird durch bedeutende Rating-Agenturen für die Bundesrepublik Deutschland untermalt [Vgl. @bundesrepublik_deutschland_-_finanzagentur_gmbh_ratings_2026]. Die mit dem Svensson-Verfahren vorberechneten Daten der Bundesbank garantieren die saubere Umrechnung der Renditen in Nullkuponanleihen.
+
+```{r}
+#| output: false
+#| include: false
+#| label: import-data
+
+# Import des Datensatzes der Deutschen Bundesanleihen
+risk_free_interest_rates <- read_csv2(here("datasets", "zinsstrukturkurve_svensson_methode_30_jahre.csv"))
+```
+
+```{r}
+#| include: false
+#| label: rf-data
+
+# Sprache auf deutsch Setzen für Monatsnamen in der Achsbeschriftung 
+
+Sys.setlocale("LC_TIME", "de_DE.UTF-8")
+
+# Daten bereinigen
+
+risk_free_interest_rates_cleaned <- risk_free_interest_rates |>
+  select(-BBSIS.D.I.ZST.ZI.EUR.S1311.B.A604.R30XX.R.A.A._Z._Z.A_FLAGS) |>
+  rename(
+    "rates" = "BBSIS.D.I.ZST.ZI.EUR.S1311.B.A604.R30XX.R.A.A._Z._Z.A",
+    "dates" = "...1"
+  ) |>
+  filter(
+    rates != "."
+  ) |>
+  mutate(
+    rates = str_replace(rates, ",",".")
+  ) |>
+  mutate(
+    rates = as.numeric(rates),
+    dates = as.Date(dates)
+  ) |>
+  filter(!is.na(dates))
+
+# Daten filtern für Stichtagszins mit IDW Rundung
+
+risk_free_interest_3_months <- risk_free_interest_rates_cleaned |>
+  filter(
+    dates >= as.Date("2025-10-01"),
+    dates <= as.Date("2025-12-31")
+    )
+
+mean_risk_free_interest_3_months <- mean(risk_free_interest_3_months$rates)
+
+rounded_risk_free_interest_3_months <- round(mean_risk_free_interest_3_months * 4) / 4
+
+# Daten filtern für historischen 20 Jahre Zins - Sensitivität
+
+risk_free_interest_20_years <- risk_free_interest_rates_cleaned |>
+  filter(
+    dates >= as.Date("2006-01-01"),
+    dates <= as.Date("2025-12-31")
+    )
+
+mean_risk_free_interest_20_years <- mean(risk_free_interest_20_years$rates)
+
+# Daten filtern für historischen 25 Jahre Zins - Hauptszenario
+
+risk_free_interest_25_years <- risk_free_interest_rates_cleaned |>
+  filter(
+    dates >= as.Date("2001-01-01"),
+    dates <= as.Date("2025-12-31")
+    )
+
+mean_risk_free_interest_25_years <- mean(risk_free_interest_25_years$rates)
+
+# Daten filtern für historischen 14 Jahre Zins - Sensitivität
+
+risk_free_interest_14_years <- risk_free_interest_rates_cleaned |>
+  filter(
+    dates >= as.Date("2012-01-01"),
+    dates <= as.Date("2025-12-31")
+    )
+
+mean_risk_free_interest_14_years <- mean(risk_free_interest_14_years$rates)
+```
+
+## Ergebnis
+
+Nachdem die Zinssätze der letzten 3 Monate gemittelt und entsprechend der Rundungskonvention des IDW angepasst wurden, ergibt sich ein risikoloser Zins von $3,25 \, \%$ (siehe @fig-interest-curve). Dieser lässt sich weiter in der Studie von KPMG [Vgl. @kpmg_cost_2025, 27] und durch die Berechnungen der Kleeberg Valuation Services GmbH [Vgl. @kleeberg_valuation_services_gmbh_basiszinssatze_2026] bestätigen.
+
+# Ermittlung der Fremdkapitalkosten
+
+## Synthetisches Rating nach Damodaran
+
+Die Kapitalkosten beziehungsweise der Kapitalisierungszinssatz entsprechen den Opportunitätskosten des Eigen- und Fremdkapitals. Sie können als die Rendite verstanden werden, die einem Investor am Markt entgeht, weil er nicht in eine Anlage mit gleichem Risiko investiert. Aufgrund der Tatsache, dass die Delignit AG keine Anleihen emittiert [Vgl. @delignit_ag_geschaftsbericht_2025, 66], die der direkteste Schätzer für die Fremdkapitalkosten wären [Vgl. @damodaran_estimating_2002, S. 39f.] und sowohl die Illiquidität als auch die Nischentätigkeit der Unternehmung keine kapitalmarktbasierten Methoden erlauben, wird das synthetische Rating nach Damodaran angewandt [Vgl. @damodaran_estimating_2002, 40]. Der dafür notwendige Zinsdeckungsgrad (Interest Coverage Ratio, $\text{ICR}$) berechnet sich dabei aus dem EBIT [Vgl. @delignit_ag_geschaftsbericht_2025, 42] in Höhe von $2.789.000 \, \euro$ und dem Zinsaufwand [Vgl. @delignit_ag_geschaftsbericht_2025, 42] von $209.000 \, \euro$ mit der Formel:
+
+\begin{equation}
+\text{ICR} = \text{Zinsdeckungsgrad} = \frac{\text{EBIT}}{\text{Zinsaufwand}}
+\label{icr}
+\end{equation}
+$$
+\text{ICR} = \frac{2.789.000 \, \euro{}}{209.000 \, \euro{}} = 13,344.
+$$
+
+## Ergebnis
+
+Mit dem Zinsdeckungsgrad, welcher sich auf $13,344$ beläuft, kann ein Rating geschätzt werden. Hierfür wird die "Inputs for synthetic rating estimation"-Tabelle von Damodaran [Vgl. @damodaran_inputs_2026] verwendet. Mit einem $\text{ICR}$-Wert von $13,344$ und einer Marktkapitalisierung von unter 5 Milliarden Dollar ergibt sich ein angenähertes Rating von Aaa/AAA, mit einem Risikoaufschlag von $0,40 \, \%$. Um die Stichhaltigkeit dieser optimistischen $\text{ICR}$-Ausprägung in Höhe von $13,344$ zu validieren, wird zusätzlich der dynamische Verschuldungsgrad mit den Werten des Net Debt von $-7.532.000 \, \euro$ [Vgl. @delignit_ag_geschaftsbericht_2025, 7] und einem EBITDA in Höhe von $5.153.000 \, \euro$ [Vgl. @delignit_ag_geschaftsbericht_2025, 7] mit \begin{equation}
+\frac{\text{Net Debt}}{\text{EBITDA}} = \frac{-7.532.000 \ \euro}{5.153.000 \ \euro} = -1,46
+\end{equation} berechnet. Der hierbei erhaltene negative Wert von $-1,46$ beschreibt dabei eine Nettocash-Position. Diese strukturelle Schuldenfreiheit und Flexibilität stützt den hohen Zinsdeckungsgrad, wobei die S&P Global Corporate Methodology diese finanzielle Struktur als niedriges finanzielles Risiko klassifiziert [Vgl. @sp_global_sp_2024, Tab. 17]. Hierbei wird jedoch keine Annahme über das Rating gemacht, da dieser Ansatz eine gleichzeitige Betrachtung des unternehmerischen Risikos verlangt. Mit dem geschätzten Risikoaufschlag kann nun die Formel für die Fremdkapitalkosten aufgestellt werden: \begin{equation}
+r_d = r_f + \text{Risikoaufschlag},
+\label{fk_kosten}
+\end{equation} wobei $r_f = 3,25\%$ aus dem vorherigen Kapitel entnommen werden kann. Die Fremdkapitalkosten belaufen sich nach Gleichung \eqref{fk_kosten} auf $3,65\%$.
+
+Eine Aaa-Klassifizierung, so wie es das synthetische Rating nach Damodaran vorgibt, ist hierbei eine starke Vereinfachung, da ausschließlich der Zinsdeckungsgrad verwendet wird. Es muss davon ausgegangen werden, dass ein gewisser Aufschlag für das Zur-Verfügung-Stellen von Kapital verlangt wird. Vergleichend dazu liegen die aktuellen Kreditkonditionen der Delignit AG laut Geschäftsbericht in einem Bereich von $1 \, \%$ bis $4,64 \, \%$ [Vgl. @delignit_ag_geschaftsbericht_2025, 66]. Mit dem zum Stichtag berechneten risikolosen Zins $r_f = 3,25 \, \%$ mit einem Spread von $0,4 \ \%$ kann ein plausibles Intervall von $3,65 \, \%$ bis $4,64 \, \%$ aufgestellt werden. Es muss jedoch klargestellt werden, dass der beobachtete Zins von $4,64 \, \%$ lediglich der höchste Vertragszins der Delignit AG ist.
+
+Eine Veränderung der Fremdkapitalkosten $r_d$ innerhalb des Spektrums des aufgestellten Intervalls zwischen $3,65 \, \%$ und $4,64 \, \%$ hätte aufgrund des geringen FK-Anteils, wie in Tabelle \ref{tab:kapitalstrukturdelignit} ersichtlich, nur geringe Auswirkungen. Es muss jedoch festgehalten werden, dass bei Unternehmen mit einer höheren Verschuldungsquote eine präzisere Schätzung erforderlich wäre. Um die methodische Einheitlichkeit zu gewährleisten, folgt die Arbeit im weiteren Verlauf dem Ansatz des synthetischen Ratings nach Damodaran mit einem Zins von $r_d = 3,65 \, \%$, welcher zwar eine Vereinfachung ist, jedoch allgemein anerkannt wird.
+
+# Ermittlung der Eigenkapitalkosten
+
+Die Eigenkapitalkosten $k_{EK}$ werden im Folgenden aus dem Zinssatz einer risikolosen Anlage zuzüglich einer Risikoprämie berechnet.
+
+## Marktrisikoprämie
+
+Die Annahme der Marktrisikoprämie setzt voraus, dass Investoren risikoavers sind und für die Unsicherheit der Anlage entschädigt werden wollen. Mit der anschließenden Formel kann die Marktrisikoprämie $MRP$ beschrieben werden: \begin{equation}
+\text{Marktrisikoprämie} = MRP = E[r_M] - r_f,
+\label{eq:mrp_formel}
+\end{equation} wobei $r_f$ der risikolose Zins und $E[r_M]$ die erwartete Rendite des Marktes darstellt. Die Marktrisikoprämie wird folgend durch das Capital Asset Pricing Model (CAPM) erweitert: \begin{equation}
+k_{EK} = r_f + (E[r_M]-r_f) \times \beta,
+\label{eq:ek_kosten}
+\end{equation} wobei $\beta$ (Beta-Faktor) das Unternehmensrisiko bzw. die Sensitivität im Vergleich zum Marktportfolio abbildet.
+
+```{r}
+#| include: false
+#| label: yfinance-dax-data
+
+# 25 jährige Rendite - Hauptszenario, eine Periode früher startend für einen Startwert anfang 2001
+
+dax_data_2001 <- tq_get(
+  "^GDAXI",
+  get = "stock.prices",
+  from = "2000-12-01",
+  to = "2025-12-31"
+)
+
+dax_return_2001 <- dax_data_2001 |>
+  tq_transmute(
+    select = adjusted,
+    mutate_fun = periodReturn,
+    period = "yearly",
+    col_rename = "Rendite"
+  )|>
+  filter(year(date) >= 2001)
+
+historical_return_2001 <- mean(dax_return_2001$Rendite, na.rm = TRUE)
+
+market_risk_premium <- historical_return_2001 - (mean_risk_free_interest_25_years / 100)
+
+# 20 jährige Rendite - Sensitivitätsszenario
+
+dax_data_2006 <- tq_get(
+  "^GDAXI",
+  get = "stock.prices",
+  from = "2005-12-01",
+  to = "2025-12-31"
+)
+
+dax_return_2006 <- dax_data_2006 |>
+  tq_transmute(
+    select = adjusted,
+    mutate_fun = periodReturn,
+    period = "yearly",
+    col_rename = "Rendite"
+  )|>
+  filter(year(date) >= 2006)
+
+historical_return_2006 <- mean(dax_return_2006$Rendite, na.rm = TRUE)
+
+market_risk_premium20 <- historical_return_2006 - (mean_risk_free_interest_20_years / 100)
+
+# 14 jährige Rendite - Sensitivitätsszenario
+
+dax_data_2012 <- tq_get(
+  "^GDAXI",
+  get = "stock.prices",
+  from = "2011-12-01",
+  to = "2025-12-31"
+)
+
+dax_return_2012 <- dax_data_2012 |>
+  tq_transmute(
+    select = adjusted,
+    mutate_fun = periodReturn,
+    period = "yearly",
+    col_rename = "Rendite"
+  )|>
+  filter(year(date) >= 2012)
+
+historical_return_2012 <- mean(dax_return_2012$Rendite, na.rm = TRUE)
+
+market_risk_premium14 <- historical_return_2012 - (mean_risk_free_interest_14_years / 100)
+
+# Stichtagsszenario
+
+market_risk_premium_stichtag <- historical_return_2001 - 0.0325
+```
+
+Der DAX wird hierbei als das Marktportfolio gewählt, da die Vergleichsunternehmen an der Deutschen Börse gelistet sind und dieser als repräsentativ für das deutsche Aktienumfeld gilt. Die Wahl eines 25-jährigen Renditefensters erscheint für den DAX als methodisch sinnvoll, da Ereignisse wie die Finanzkrise und Konjunkturzyklen beachtet werden (Siehe @fig-return-curve), ohne strukturell einschneidende Ereignisse wie die Wiedervereinigung mit einzubeziehen. Laut der neuen Fassung des IDW S 1 i.d.F. 2026 sind Rückgriffe auf historisch gemessene Aktienrenditen aus repräsentativen Aktienindizes sachgerecht zur Bestimmung der Marktrisikoprämie, wobei auch Ex-Ante Aktienrenditen berücksichtigt werden [Vgl. @zwirner_idw_2026, Abs. B9]. 
+
+Für den Zeitraum von 25 Jahren ergibt sich eine Marktrendite von $7,98 \, \%$. Da dieses Renditefenster gewählt wird, wird der risikolose Zins 30-jähriger deutscher Staatsanleihen auch über diesen Zeitraum gemittelt [Vgl. @deutsche_bundesbank_zinsstruktur_2025], mit einem Ergebnis von $2,90 \, \%$. Um die Marktrisikoprämie zu berechnen wird nun Gleichung \eqref{eq:mrp_formel} verwendet: $$MRP = 7,98 \, \% - 2,90 \, \% = 5,08 \, \%$$ womit sich eine Marktrisikoprämie von $5,08 \, \%$ ableiten lässt.
+
+Aus der Kapitalkostenstudie von KPMG geht hervor, dass die Marktrisikoprämie ihrer Berechnungen nach im September 2025 auf Grundlage einer MRP-Analyse $5,75\%$ betrug [Vgl. @kpmg_cost_2025, 29]. Das Ergebnis der KPMG-Studie liegt somit im Rahmen von $5,25\%$ bis $6,75\%$, welcher vom IDW im September 2025 neu bewertet wurde [Vgl. @institut_der_wirtschaftsprufer_in_deutschland_ev_neue_2025, Abs. 6], wohingegen der hier berechnete Wert mit $5,08 \, \%$ leicht darunter liegt. Diese Arbeit verfolgt einen reinen ex-post Ansatz, weshalb mit $MRP = 5,08 \, \%$ weitergerechnet wird.
+
+## Ermittlung des Beta-Faktors
+
+Es wird nun untersucht, wie sich das Unternehmen im Vergleich zum Marktportfolio verhält. Dieses Verhalten kann mit dem Parameter $\beta$ dargestellt werden mit der Gleichung: \begin{equation}
+\beta = \frac{\text{Cov}(r_j,r_m)}{\text{Var}(r_m)}.
+\end{equation} Es lässt sich ableiten, dass durch $\beta$ bestimmt werden kann, um wie viele Prozentpunkte das Unternehmen an Rendite generiert, wenn das Marktportfolio um einen Prozentpunkt steigt. Nimmt das unternehmensspezifische $\beta$ einen Wert $> 1$ an, so muss davon ausgegangen werden, dass das unternehmensspezifische Risiko größer als das Marktrisiko ist. Gleichzeitig gilt für eine risikolose Staatsanleihe $\beta = 0$, da diese Anlagetypen nicht auf systematisches Risiko reagieren.
+
+```{r}
+#| include: false
+#| label: yfinance-delignit
+
+# Regression der Delignit AG gegen den DAX
+# beide Daten für die jeweiligen Zeiträume mit tidyquant abgefragt
+# 5-Jahres-Fenster
+
+ticker_delignit <- "DLX.DE"
+ticker_DAX <- "^GDAXI"
+
+end_date <- as.Date("2025-12-31")
+start_date <- as.Date("2021-01-01")
+
+asset_prices_delignit <- tq_get(
+  ticker_delignit,
+  from = start_date,
+  to = end_date
+  )
+
+index_prices <- tq_get(
+  ticker_DAX,
+  from = start_date,
+  to = end_date
+  )
+
+asset_returns_delignit <- asset_prices_delignit |>
+  tq_transmute(
+    select = adjusted,
+    mutate_fun = periodReturn,
+    period = "monthly",
+    col_rename = "asset_return"
+  )
+
+index_returns <- index_prices |>
+  tq_transmute(
+    select = adjusted,
+    mutate_fun = periodReturn,
+    period = "monthly",
+    col_rename = "index_return"
+  )
+
+# Durch einen Join die beiden Datensätze zusammenführen
+
+regression_dlx_dax <- left_join(
+  asset_returns_delignit,
+  index_returns,
+  by = "date"
+  ) |>
+  drop_na()
+
+# Lineare Regression
+
+model_dlx_dax <- lm(
+  asset_return ~ index_return,
+  data = regression_dlx_dax
+  )
+```
+
+Vasicek [Vgl. @vasicek_note_1973, 1234] argumentiert, dass Einzelaktienbetas statistisch ungenau sind. Weiter führt er an, dass eine Vergleichsgruppe bzw. die Branchenzugehörigkeit, die in dem Fall durch die Vergleichsgruppe gegeben wird, zu einer Reduktion des Schätzfehlers beiträgt [Vgl. @vasicek_note_1973, 1237]. Zusätzlich wird dieser Effekt durch die Illiquidität der Aktie und der geringen Marktkapitalisierung verstärkt. Demnach wird eine Vergleichsgruppe gebildet, um diese Ungenauigkeit zu beheben.
+
+### Vergleichsgruppenansatz
+
+Es wurden folgende Unternehmen mit in die Vergleichsgruppe aufgenommen, wobei die Kernmärkte der Delignit AG, die Holzverarbeitung und die Automotive-Sparte, abgedeckt werden, da kein Unternehmen das Nischenprofil direkt abbildet. Die Holzverarbeitung wird durch die Steico SE mit den gleichen Nachhaltigkeitsanforderungen und die Surteco SE als Verarbeiter von Papier und Kunststoff zu Oberflächenmaterialien mit gleichen Lieferketten repräsentiert [Vgl. @steico_se_geschaftsbericht_2025, 3; Vgl. @surteco_group_se_geschaftsbericht_2025, 32]. Die JOST Werke SE, welche sich auf Kupplungs- und Achssysteme für Nutzfahrzeuge spezialisiert hat, die PWO AG mit der Herstellung von Sicherheitsprodukten wie Airbags und die Grammer AG als Produzent für Innenausstattung decken dabei die Automotive-Sparte ab [Vgl. @jost_werke_se_geschaftsbericht_2025, 30; Vgl. @pwo_ag_geschaftsbericht_2025, 36f.; Vgl. @grammer_ag_geschaftsbericht_2025, 10]. Des Weiteren wird die Uzin Utz SE mit einer vergleichbaren Tätigkeit im Nischensegment und Kapitalstruktur und die Vossloh AG im Bereich der Schieneninfrastruktur mit in die Berechnung aufgenommen [Vgl. @uzin_utz_se_konzernabschluss_2025, 2; Vgl. @vossloh_ag_geschaftsbericht_2025, 15]. Aufgrund von strukturellen Besonderheiten wird die Grammer AG mit einem verzerrten $FK/EK$-Verhältnis von $6,88$, welches unter anderem aus Gesellschafterdarlehen des Mehrheitsanteilseigners resultiert, [Vgl. @grammer_ag_geschaftsbericht_2025, 186] nicht in die Hauptberechnung mit aufgenommen. Gleiches gilt für die Surteco SE aufgrund von Illiquidität. In der Sensitivitätsanalyse wird dies weiter beleuchtet.
+
+### Bereinigung und Adjustierung
+
+Die Unternehmen wurden nun auf einer Basis von 5-jährigen Renditedaten monatlich gegen den DAX regressiert. Der berechnete $R^2 = 0,017$ Wert der Delignit AG zeigt dabei, dass der DAX keine Varianz der Aktienrendite der Delignit AG erklärt.
+
+```{r}
+#| include: false
+#| label: yfinance-peer-group-data-steico
+
+# Steico SE
+
+ticker_st5 <- "ST5.DE"
+
+end_date <- as.Date("2025-12-31")
+start_date <- as.Date("2021-01-01")
+
+asset_prices_st5 <- tq_get(
+  ticker_st5,
+  from = start_date,
+  to = end_date
+  )
+
+asset_returns_st5 <- asset_prices_st5 |>
+  tq_transmute(
+    select = adjusted,
+    mutate_fun = periodReturn,
+    period = "monthly",
+    col_rename = "asset_return"
+  )
+
+regression_st5_dax <- left_join(
+  asset_returns_st5,
+  index_returns,
+  by = "date"
+  ) |>
+  drop_na()
+
+model_st5_dax <- lm(
+  asset_return ~ index_return,
+  data = regression_st5_dax
+  )
+```
+
+```{r}
+#| include: false
+#| label: yfinance-peer-group-data-jost
+
+# JOST Werke SE
+
+ticker_jost <- "JST.DE"
+
+end_date <- as.Date("2025-12-31")
+start_date <- as.Date("2021-01-01")
+
+asset_prices_jost <- tq_get(
+  ticker_jost,
+  from = start_date,
+  to = end_date
+  )
+
+asset_returns_jost <- asset_prices_jost |>
+  tq_transmute(
+    select = adjusted,
+    mutate_fun = periodReturn,
+    period = "monthly",
+    col_rename = "asset_return"
+  )
+
+regression_jst_dax <- left_join(
+  asset_returns_jost,
+  index_returns,
+  by = "date"
+  ) |>
+  drop_na()
+
+model_jst_dax <- lm(
+  asset_return ~ index_return,
+  data = regression_jst_dax
+  )
+```
+
+```{r}
+#| output: false
+#| include: false
+#| label: yfinance-peer-group-data-grammer
+
+# Grammer AG
+
+ticker_grammer <- "GMM.DE"
+
+end_date <- as.Date("2025-12-31")
+start_date <- as.Date("2021-01-01")
+
+asset_prices_grammer <- tq_get(
+  ticker_grammer,
+  from = start_date,
+  to = end_date
+  )
+
+asset_returns_grammer <- asset_prices_grammer |>
+  tq_transmute(
+    select = adjusted,
+    mutate_fun = periodReturn,
+    period = "monthly",
+    col_rename = "asset_return"
+  )
+
+regression_gmm_dax <- left_join(
+  asset_returns_grammer,
+  index_returns,
+  by = "date"
+  ) |>
+  drop_na()
+
+model_gmm_dax <- lm(
+  asset_return ~ index_return,
+  data = regression_gmm_dax
+  )
+```
+
+```{r}
+#| output: false
+#| include: false
+#| label: yfinance-peer-group-data-vossloh
+
+# Vossloh AG
+
+ticker_vossloh <- "VOS.DE"
+
+end_date <- as.Date("2025-12-31")
+start_date <- as.Date("2021-01-01")
+
+asset_prices_vossloh <- tq_get(
+  ticker_vossloh,
+  from = start_date,
+  to = end_date
+  )
+
+asset_returns_vossloh <- asset_prices_vossloh |>
+  tq_transmute(
+    select = adjusted,
+    mutate_fun = periodReturn,
+    period = "monthly",
+    col_rename = "asset_return"
+  )
+
+regression_vos_dax <- left_join(
+  asset_returns_vossloh,
+  index_returns,
+  by = "date"
+) |>
+  drop_na()
+
+model_vos_dax <- lm(
+  asset_return ~ index_return,
+  data = regression_vos_dax
+  )
+```
+
+```{r}
+#| output: false
+#| include: false
+#| label: yfinance-peer-group-data-surteco
+
+# Surteco SE
+
+ticker_surteco <- "SUR.DE"
+
+end_date <- as.Date("2025-12-31")
+start_date <- as.Date("2021-01-01")
+
+asset_prices_surteco <- tq_get(
+  ticker_surteco,
+  from = start_date,
+  to = end_date
+  )
+
+asset_returns_surteco <- asset_prices_surteco |>
+  tq_transmute(
+    select = adjusted,
+    mutate_fun = periodReturn,
+    period = "monthly",
+    col_rename = "asset_return"
+  )
+
+regression_sur_dax <- left_join(
+  asset_returns_surteco,
+  index_returns,
+  by = "date"
+  ) |>
+  drop_na()
+
+model_sur_dax <- lm(
+  asset_return ~ index_return,
+  data = regression_sur_dax
+  )
+```
+
+```{r}
+#| output: false
+#| include: false
+#| label: yfinance-peer-group-data-pwo
+
+# PWO AG
+
+ticker_pwo <- "PWO.DE"
+
+end_date <- as.Date("2025-12-31")
+start_date <- as.Date("2021-01-01")
+
+asset_prices_pwo <- tq_get(
+  ticker_pwo,
+  from = start_date,
+  to = end_date
+  )
+
+asset_returns_pwo <- asset_prices_pwo |>
+  tq_transmute(
+    select = adjusted,
+    mutate_fun = periodReturn,
+    period = "monthly",
+    col_rename = "asset_return"
+  )
+
+regression_pwo_dax <- left_join(
+  asset_returns_pwo,
+  index_returns,
+  by = "date"
+  ) |>
+  drop_na()
+
+model_pwo_dax <- lm(
+  asset_return ~ index_return,
+  data = regression_pwo_dax
+  )
+```
+
+```{r}
+#| output: false
+#| include: false
+#| label: yfinance-peer-group-data-uzinutz
+
+# Uzin Utz SE
+
+ticker_uzu <- "UZU.DE"
+
+end_date <- as.Date("2025-12-31")
+start_date <- as.Date("2021-01-01")
+
+asset_prices_uzu <- tq_get(
+  ticker_uzu,
+  from = start_date,
+  to = end_date
+  )
+
+asset_returns_uzu <- asset_prices_uzu |>
+  tq_transmute(
+    select = adjusted,
+    mutate_fun = periodReturn,
+    period = "monthly",
+    col_rename = "asset_return"
+  )
+
+regression_uzu_dax <- left_join(
+  asset_returns_uzu,
+  index_returns,
+  by = "date"
+  ) |>
+  drop_na()
+
+model_uzu_dax <- lm(
+  asset_return ~ index_return,
+  data = regression_uzu_dax
+  )
+```
+
+```{r}
+#| label: models-regression-table
+
+# Visualisierung der Regressionskoeffizienten und R^2
+
+models_regression <- list(
+  "Delignit AG" = model_dlx_dax,
+  "Steico SE" = model_st5_dax,
+  "JOST Werke SE" = model_jst_dax,
+  "Vossloh AG" = model_vos_dax,
+  "Grammer AG" = model_gmm_dax,
+  "Surteco SE" = model_sur_dax,
+  "PWO AG" = model_pwo_dax,
+  "Uzin Utz SE" = model_uzu_dax
+)
+
+modelsummary(
+  models_regression,
+  stars = TRUE,
+  statistic = NULL,
+  coef_omit = "(Intercept)",
+  coef_rename = c("index_return" = "DAX-Rendite"),
+  gof_map = c("r.squared", "adj.r.squared"),
+  title = "Beta-Schätzer gegen den DAX.",
+  output = "kableExtra",
+  escape = FALSE,
+  booktabs = TRUE
+  ) |>
+  kable_styling(
+    latex_options = c(
+      "striped",
+      "hold_position",
+      "scale_down"
+      )
+    ) |>
+  column_spec(
+    1,
+    bold = TRUE
+    )
+```
+
+```{r}
+#| include: false
+#| label: calculate-betas
+
+# Renditen Bündeln der Unternehmen für die Vergleichsgruppenberechnung
+
+all_returns <- bind_rows(
+  asset_returns_delignit |>
+    mutate(
+      firma = "Delignit AG"
+      ),
+  asset_returns_st5 |>
+    mutate(
+      firma = "Steico SE"
+      ),
+  asset_returns_jost |>
+    mutate(
+      firma = "JOST Werke SE"
+      ),
+  asset_returns_pwo |>
+    mutate(
+      firma = "PWO AG"
+      ),
+  asset_returns_vossloh |>
+    mutate(
+      firma = "Vossloh AG"
+      ),
+  asset_returns_uzu |>
+    mutate(
+      firma = "Uzin Utz SE"
+      )
+  ) |>
+  left_join(
+    index_returns,
+    by = "date"
+    ) |>
+  drop_na() |>
+  mutate(
+    firma = fct_relevel(
+      firma,
+      "Delignit AG"
+      )
+    )
+
+# Regressionen Berechnen, da kein $$ funktioniert für Formeln werden Unicode codes verwendet
+
+betas <- all_returns |>
+  group_by(firma) |>
+  summarise(
+    beta = coef(lm(asset_return ~ index_return))[2],
+    r2 = summary(lm(asset_return ~ index_return))$r.squared,
+    .groups = "drop"
+    ) |>
+  mutate(
+    label = paste0(
+      "\u03b2 = ", formatC(
+        beta,
+        digits = 3,
+        format = "f",
+        decimal.mark = ","
+        ),
+      ",  R\u00b2 = ", formatC(
+        r2,
+        digits = 3,
+        format = "f",
+        decimal.mark = ","
+        )
+    ),
+    is_target = firma == "Delignit AG"
+  )
+```
+
+Ein Blick auf die Tabelle und die $\beta_{raw}$ zeigt ein eindeutiges Bild. Die Grammer AG weist ein sehr hohes $\beta_{raw}$ von $1,246$ auf, was vor allem auf die vorher erwähnte Kapitalstruktur zurückführbar ist, welche den Wert überproportional verzerrt. Dies wird durch das später berechnete $\beta_{unlev}$ gestützt, welches nach Herauslösen der Kapitalstruktur stark sinkt. Bei der Surteco SE zeigt sich ein gegenteiliges Bild. Aufgrund der geringen Liquidität der Aktie werden Schwankungen aufgrund von Marktbewegungen nicht richtig abgebildet. Der starre Kurs lässt eine falsche Stabilität vermuten, die wie bei der Delignit AG durch ein $R^2$ von $0,037$ bestätigt wird. Aufgrund der angeführten strukturellen Verzerrungen der Grammer AG und der Surteco SE, werden diese nicht mit in die Hauptberechnung hineingenommen. Weiter kann die JOST Werke SE erwähnt werden, die mit einem $\beta_{raw}$ von $1,223$ ihre Zyklizität in ihrer Branche widerspiegelt, wobei das Unternehmen selbst auf die Konjunkturabhängigkeit des Marktes hinweist, den sie bedient [Vgl. @jost_werke_se_geschaftsbericht_2025, 54]. Mit einem $R^2$ von $0,401$ und einem $p$-Wert von unter $0,001$ erklärt der DAX einen großen Teil der Renditevariation der JOST Werke SE. Dies lässt sich durch die Investitionen von Nutzfahrzeugherstellern begründen, welche in konjunkturellen Abschwungphasen ihre Bestellungen mindern. Die Regressionen sind im Anhang (siehe @fig-delignit-einzelplot und @fig-facet-plot) visualisiert.
+
+Nachdem die $\beta_{raw}$ berechnet wurden, wird nun die Adjustierung nach Blume angewandt. Blume zeigt hierbei auf Basis von historischen US-Daten, dass Extrema mit der Zeit in Richtung Marktdurchschnitt tendieren [Vgl. @blume_betas_1975, 785, 794 f.]. Um diesen Effekt darzustellen, wird folgende Formel genutzt
+
+\begin{equation}
+\beta_{adj} = 0,67 \times \beta_{hist} + 0,33 \times 1,0,
+\label{blume_adj}
+\end{equation}
+
+die sich nach Blume [Vgl. @blume_assessment_1971, 8f.] ableiten lässt. Diese wird dabei auf jedes $\beta_{raw}$ einzeln angewandt, bevor die Werte um die Kapitalstruktur bereinigt werden. Hierfür werden für die Unternehmen der Vergleichsgruppe jeweils die Fremdkapitalanteile aus den Konzernabschlüssen und die Marktwerte des Eigenkapitals zum Stichtag des 01.01.2026 herangezogen. Für den Fremdkapitalanteil wurden die zu verzinsenden Positionen aufgenommen (siehe Tabelle \ref{tab:fktable} im Anhang). Hierbei wurde auf die Konzernabschlüsse und Marktdaten der Steico SE [Vgl. @steico_se_geschaftsbericht_2025, 31; Vgl. @deutsche_borse_ag_steico_2026], der JOST Werke SE [Vgl. @jost_werke_se_geschaftsbericht_2025, 47, S. 137; Vgl. @deutsche_borse_ag_jost_2026], der Uzin Utz SE [Vgl. @uzin_utz_se_konzernabschluss_2025, 90; Vgl. @deutsche_borse_ag_uzin_2026], der Vossloh AG [Vgl. @vossloh_ag_geschaftsbericht_2025, 192; Vgl. @deutsche_borse_ag_vossloh_2026], der Grammer AG [Vgl. @grammer_ag_geschaftsbericht_2025, 186; Vgl. @deutsche_borse_ag_grammer_2026], der Surteco SE [Vgl. @surteco_group_se_geschaftsbericht_2025, 187; Vgl. @deutsche_borse_ag_surteco_2026] und der PWO AG [Vgl. @pwo_ag_geschaftsbericht_2025, 92; Vgl. @deutsche_borse_ag_pwo_2026] zum 31.12.2025 zurückgegriffen.
+
+Die Formel zum Un-Levern der $\beta_{adj}$ lässt sich ableiten nach Fernández (2006) [Vgl. @fernandez_levered_2006, 13], welcher auf Damodaran (1994) zurückgreift mit: \begin{equation}
+\beta_{unlev} = \beta_{adj} \times \frac{EK}{(EK + FK(1 - T_C))}
+,\end{equation} wobei die Werte in Tabelle \ref{tab:unleveredbetas} abgelesen werden können.
+
+```{r}
+#| label: unlevered-betas
+
+# Steuersatz definieren
+
+tax_rate <- 0.30
+
+# Marktwerte der Unternehmen als Dataframe
+
+peer_group <- tibble(
+  firma = c(
+    "Steico SE",
+    "JOST Werke SE",
+    "Uzin Utz SE",
+    "Vossloh AG",
+    "Grammer AG",
+    "Surteco SE",
+    "PWO AG"
+  ),
+  EK = c(
+    297160000,
+    806090000,
+    353100000,
+    1476090000,
+    89450000,
+    170560000,
+    91250000
+  ),
+  FK = c(
+    152004564,
+    820361000,
+    80275000,
+    693100000,
+    615502000,
+    392912000,
+    108010000
+  )
+)
+
+# Die berechneten Betas (raw) entnehmen aus betas
+
+peer_betas <- betas |>
+  select(
+    firma,
+    raw_beta = beta
+    )
+
+# für Sensitivitätsanalyse
+
+grammer_surteco <- tibble(
+  firma = c(
+    "Grammer AG",
+    "Surteco SE"
+    ),
+  raw_beta = c(
+    coef(model_gmm_dax)[2],
+    coef(model_sur_dax)[2]
+  )
+)
+
+peer_betas_all <- bind_rows(
+  peer_betas,
+  grammer_surteco
+  )
+
+# Anwendung der Blume-Adjustierung und dann Unlevering der beta_adj
+
+unlevered_beta_peers <- peer_group |>
+  left_join(
+    peer_betas_all,
+    by = "firma"
+    ) |>
+  mutate(
+    blume_beta = 0.67 * raw_beta + 0.33 * 1.0,
+    ratio = FK / EK,
+    unlevered_beta = blume_beta / (1 + (1 - tax_rate) * ratio)
+  )
+
+# Tabelle für LaTeX-Output
+
+unlevered_beta_peers |>
+  select(
+    firma,
+    raw_beta,
+    blume_beta,
+    EK,
+    FK,
+    ratio,
+    unlevered_beta
+    ) |>
+  kable(
+    format = "latex",
+    booktabs = TRUE,
+    escape = FALSE,
+    digits = 3,
+    format.args = list(
+      big.mark = ".",
+      decimal.mark = ","
+      ),
+    align = "lrrrrrr",
+    caption = "Beta-Unlevering der Vergleichsgruppe.",
+    label = "unleveredbetas",
+    col.names = c(
+      "Firma",
+      "$\\beta_{raw}$",
+      "$\\beta_{adj}$",
+      "EK",
+      "FK",
+      "FK/EK",
+      "$\\beta_{unlev}$"
+    )
+    ) |>
+  kable_styling(
+    latex_options = c(
+      "striped",
+      "HOLD",
+      "scale_down",
+       "condensed"
+       ),
+      font_size = 9
+    ) |>
+  column_spec(
+    1,
+    bold = TRUE
+    )
+```
+
+```{r}
+#| include: false
+#| label: mean-unlev-beta
+
+# Durchschnitt bilden der beta_unlev
+
+peers_basis <- unlevered_beta_peers |> 
+  filter(
+    !firma %in% c(
+      "Grammer AG",
+      "Surteco SE"
+    )
+    )
+
+mean_unlev_beta <- mean(peers_basis$unlevered_beta, na.rm = TRUE)
+```
+
+Das $\beta_{unlev}$ wird nun an die Kapitalstruktur der Delignit AG angepasst, welche sich in Tabelle \ref{tab:kapitalstrukturdelignit} ablesen lässt.
+
+```{r}
+#| label: delignit-kapitalstruktur
+#| echo: false
+
+# Erstellen einer Tabelle für PDF Output
+
+df_delignit <- data.frame(
+  Unternehmen = c(
+    "Delignit AG\\textsuperscript{1}"),
+  LT_Finanz = c(989000), 
+  LT_Lease = c(1523000),
+  ST_Finanz = c(292000), 
+  ST_Lease = c(768000),
+  Gesamt_FK = c(3572000)
+  )
+
+colnames(df_delignit) <- c(
+  "Unternehmen",
+  "Langfristige Finanzverb.",
+  "Langfristige Leasingverb.", 
+  "Kurzfristige Finanzverb.",
+  "Kurzfristige Leasingverb.",
+  "Gesamt FK"
+  )
+
+# Aussehen der Tabelle
+
+kable(
+  df_delignit, 
+  format = "latex", 
+  booktabs = TRUE,
+  caption = "Kapitalstruktur der Delignit AG.",
+  label = "kapitalstrukturdelignit",
+  format.args = list(
+    big.mark = ".",
+    decimal.mark = ","
+    ),
+  align = "lrrrrr",
+  escape = FALSE) |>
+  kable_styling(
+    latex_options = c(
+      "striped",
+      "hold_position",
+      "scale_down"
+      )
+    ) |>
+  column_spec(
+    1,
+    bold = TRUE
+    ) |>
+  add_header_above(
+    c(" " = 1,
+    "Langfristig" = 2,
+    "Kurzfristig" = 2,
+    " " = 1
+    )
+    ) |>
+  footnote(
+    general = "Alle Beträge in Tausend Euro. Detaillierte Herleitung basiert auf dem Geschäftsbericht 2025.",
+    number = c(
+      "Langfristige und Kurzfristige Verbindlichkeiten aus Leasing inkludieren Mietkäufe (Vgl. Geschäftsbericht 2025, S. 67)."
+    ),
+    threeparttable = TRUE,
+    escape = FALSE 
+  )
+```
+
+```{r}
+#| include: false
+#| label: beta-relev
+
+# Kapitalstruktur der Delignit AG
+
+# Marktwerte EK und FK
+
+ek_delignit <- 23560000
+fk_delignit <- 3572000
+
+debt_to_equity_delignit <- fk_delignit / ek_delignit
+
+# Unlevered Beta an die Kapitalstruktur der Delignit AG anpassen
+
+beta_relevered_delignit <- mean_unlev_beta * (1 + (1 - tax_rate) * debt_to_equity_delignit)
+
+risk_free_rate <- 0.0325
+
+# beta_EK und k_EK für die finale Berechnung
+
+k_ek_delignit <- risk_free_rate + (beta_relevered_delignit * market_risk_premium)
+```
+
+Folgende Gleichung wird dabei zum relevern des $\beta$ nach Damodaran (1994), dargestellt in Fernández (2006) verwendet: \begin{equation}
+\beta_{EK} = \beta_{unlev} + \beta_{unlev} \times (1 - T_C) \times \frac{FK}{EK}.
+\label{beta_relev}
+\end{equation} Für den Steuersatz $T_C$ wird die Steuer $T_C \approx 30 \, \%$ angewandt, was sich aus der Kombination von Körperschaftsteuer ($15 \%$), dem Solidaritätszuschlag ($0,825 \%$) und der Gewerbesteuer (Annahme von ca. $15 \%$) zusammensetzt [Vgl. @pwc_corporate_2026], wobei dies eine vereinfachende Annahme darstellt. Für das Eigenkapital wird der Xetra-Schlusskurs zum Jahresende 2025 [Vgl. @deutsche_borse_ag_delignit_2026] mal die Anzahl der emittierten Aktien [Vgl. @delignit_ag_geschaftsbericht_2025, 76] gerechnet, womit sich $EK \approx 23.560.000 \, \euro$ ergibt. Eingesetzt in Gleichung \eqref{beta_relev} folgt somit: $$\beta_{EK} = 0,691 + 0,691 \times (1 - 0,3) \times \frac{3.572.000 \, \euro}{23.560.000 \, \euro} = 0,764$$
+
+Mit dem um die Kapitalstruktur angepassten $\beta_{EK} = 0,764$ kann nun Gleichung \eqref{eq:ek_kosten} angewandt werden:
+$$
+k_{EK} = r_f + (E[r_M]-r_f^{hist}) \times \beta_{EK} = 3,25 \, \% + (7,98 \, \% - 2,90 \, \%) \times  0,764 = 7,13 \, \%.
+$$
+
+## Ergebnis
+
+Die finalen Kapitalkostenparameter können in Tabelle \ref{tab:finaltable} eingesehen werden.
+
+```{r}
+#| label: results-table
+
+# Tabelle für PDF Output
+
+results_table <- tibble(
+  Kennzahl = c(
+    "Risikoloser Zins ($r_f$)",
+    "Verschuldetes Beta ($\\beta_{EK}$)",
+    "Eigenkapitalkosten ($k_{EK}$)",
+    "Fremdkapitalkosten ($r_d$)"
+    ),
+  Wert = c(
+    "3,25 \\%",
+    "0,764",
+    "7,13 \\%",
+    "3,65 \\%")
+    )
+
+results_table |>
+  kable(
+    format = "latex",
+    booktabs = TRUE,
+    caption = "Finale Kapitalkosten für die Delignit AG.",
+    label = "finaltable",
+    escape = FALSE,
+    align = "lr"
+    ) |>
+  kable_styling(
+    latex_options = c(
+      "striped",
+      "hold_position"
+      )
+    ) |>
+  column_spec(
+    1,
+    bold = TRUE
+    )
+```
+
+# Spezialprobleme und Sensitivitätsanalyse
+
+## Sensitivitätsanalyse
+
+Die Sensitivitätsanalyse untersucht, inwieweit die Veränderung bestimmter Parameter Einfluss auf die Eigenkapitalkosten $k_{EK}$ haben.
+
+```{r}
+#| label: sensitivitaet-setup
+#| include: false
+
+# Funktionen für Sensitivitätsanalyse
+
+# Relevern für verschiedene Gruppen
+
+compute_beta_rel <- function(
+  peers_df,
+  tax = 0.30,
+  fk = fk_delignit,
+  ek = ek_delignit
+  ) {
+  mean_unlev <- mean(peers_df$unlevered_beta)
+  mean_unlev * (1 + (1 - tax) * fk / ek)
+  }
+
+# k_EK mit optionaler Size-Prämie
+
+k_ek_fn <- function(
+  rf,
+  mrp,
+  beta,
+  size_premium = 0
+  ) {
+  rf + mrp * beta + size_premium
+  }
+
+# Spreadvariation der Fremdkapitalkosten
+
+k_fk_fn <- function(
+  rf,
+  spread = 0.004
+  ) {
+  rf + spread
+  }
+
+rf_base     <- 0.0325
+rf_arithm   <- 0.0336
+mrp_base    <- market_risk_premium
+spread_base <- 0.004
+
+# MRP-Optionen
+
+mrp_werte <- c(
+  market_risk_premium_stichtag,
+  market_risk_premium,
+  0.0525,
+  0.0675,
+  market_risk_premium20,
+  market_risk_premium14
+  )
+
+# Vergleichsgruppen-Optionen
+
+peers_alle <- unlevered_beta_peers
+
+peers_ohne_gs <- unlevered_beta_peers |>
+  filter(
+    !firma %in% c(
+      "Grammer AG",
+      "Surteco SE"
+      )
+    )
+  
+peers_signif  <- unlevered_beta_peers |>
+  filter(
+    firma %in% c(
+      "JOST Werke SE",
+      "Vossloh AG",
+      "Uzin Utz SE"
+      )
+    )
+
+# Betas für Tornado-Chart und Matrix
+
+beta_alle <- compute_beta_rel(peers_alle)
+beta_ohne_gs <- compute_beta_rel(peers_ohne_gs)
+beta_signif  <- compute_beta_rel(peers_signif)
+
+k_ek_basis <- k_ek_fn(
+  rf_base,
+  mrp_base,
+  beta_ohne_gs
+  )
+
+k_fk_basis <- k_fk_fn(rf_base)
+
+grammer_beta <- unlevered_beta_peers |>
+  filter(firma == "Grammer AG") |>
+  pull(unlevered_beta) |>
+  round(2)
+
+surteco_beta <- unlevered_beta_peers |>
+  filter(firma == "Surteco SE") |>
+  pull(unlevered_beta) |>
+  round(2)
+```
+
+```{r}
+#| label: fig-tornado-sensitivitaet
+#| fig-cap: "Tornado-Diagramm: Einfluss der Parameter auf die Eigenkapitalkosten $k_{EK}$. Gestrichelte Linie = Basiswert."
+#| fig-scap: "Tornado-Diagramm der Eigenkapitalkosten."
+#| fig-width: 10
+#| fig-height: 5
+
+# niedriges und hohes k_EK pro Parameter
+
+# nach größe der Ausprägung sortiert
+
+tornado_data <- tribble(
+  ~Parameter,
+  ~niedrig,
+  ~hoch,
+  "IDW Rundung",
+  k_ek_fn(
+    rf_base,
+    mrp_base,
+    beta_ohne_gs
+    ),
+  k_ek_fn(
+    rf_arithm,
+    mrp_base,
+    beta_ohne_gs
+    ),
+  "Marktrisikoprämie",
+  k_ek_fn(
+    rf_base,
+    market_risk_premium_stichtag,
+    beta_ohne_gs),
+    k_ek_fn(rf_base,
+    market_risk_premium14,
+    beta_ohne_gs
+    ),
+  "Peer-Group (Beta-Szenario)",
+  k_ek_fn(
+    rf_base,
+    mrp_base,
+    beta_alle
+    ),
+    k_ek_fn(
+      rf_base,
+      mrp_base,
+      beta_signif
+      ),
+  "Size-Prämie (Micro-Cap)",
+  k_ek_fn(
+    rf_base,
+    mrp_base,
+    beta_ohne_gs,
+    0.00
+    ),
+    k_ek_fn(
+      rf_base,
+      mrp_base,
+      beta_ohne_gs,
+      0.04
+    )
+  ) |>
+  mutate(
+    spanne = hoch - niedrig,
+    Parameter = fct_reorder(
+      Parameter,
+      spanne
+      )
+    )
+
+# Anpassen der Grafikelemente
+
+ggplot(
+  tornado_data,
+  aes(y = Parameter)
+  ) +
+  geom_segment(
+    aes(
+      x = niedrig,
+      xend = hoch,
+      yend = Parameter
+      ),
+    linewidth = 10,
+    color = "#75C25F",
+    alpha = 0.75
+  ) +
+  geom_vline(
+    xintercept = k_ek_basis,
+    linetype = "dashed",
+    color = "#ED4321",
+    linewidth = 1
+  ) +
+  geom_text(
+    aes(
+      x = niedrig,
+      label = paste0(
+        formatC(
+          niedrig * 100,
+          digits = 2,
+          format = "f",
+          decimal.mark = ","
+          ),"%")
+        ),
+    hjust = 1.25,
+    size  = 3.2,
+    color = "grey20"
+  ) +
+  geom_text(
+    aes(
+      x = hoch,
+      label = paste0(
+        formatC(
+          hoch * 100,
+          digits = 2,
+          format = "f",
+          decimal.mark = ","
+          ),"%")
+        ),
+    hjust = -0.25,
+    size  = 3.2,
+    color = "grey20"
+  ) +
+  annotate(
+    "text",
+    x = k_ek_basis,
+    y = 0.4,
+    label = paste0(
+      "Basis: ",
+      formatC(
+        k_ek_basis * 100,
+        digits = 2,
+        format = "f",
+        decimal.mark = ","),
+        "%"
+      ),
+    color = "#ED4321",
+    size  = 3,
+    hjust = -0.1,
+    vjust = -0.3
+  ) +
+  scale_x_continuous(
+    labels = percent,
+    limits = c(0.06, 0.13)
+  ) +
+  labs(
+    x = expression(k[EK]),
+    y = NULL
+  ) +
+  theme_minimal() +
+  theme(
+    text = element_text(family = "NewCM10"),
+    plot.subtitle = element_text(
+      color = "grey40",
+      size = 9
+      )
+  )
+```
+
+Wie in @fig-tornado-sensitivitaet ersichtlich, hat die Veränderung der Marktrisikoprämie den größten Effekt auf die Eigenkapitalkosten mit $k_{EK} \in [6{,}86\, \%; 10{,}93\, \%]$. Dies ist darauf zurückzuführen, dass der Betrachtungszeitraum für die Berechnung der Rendite des Marktportfolios direkte Auswirkungen auf dessen Höhe hat.
+
+Als theoretisches Szenario kann auch eine Size-Prämie in Betracht gezogen werden mit einem illustrativen Intervall zwischen $0 \%$ und $4 \%$, mit resultierenden Eigenkapitalkosten $k_{EK} \in [7{,}13\, \%; 11{,}13\, \, \%]$. In der im vorherigen Kapitel behandelten Basisberechnung wurde diese jedoch nicht berücksichtigt. Stehle [Vgl. @stehle_size-effekt_1997, 255] führt an, dass Aktien mit geringerer Marktkapitalisierung tendenziell eine höhere Rendite erwirtschaften, wobei diese Befunde nicht statistisch signifikant sind und deshalb kein allgemeines Vorgehen in Bezug auf die Anwendung der Size-Prämie abgeleitet werden kann. Des Weiteren führt der IDW Praxishinweis 1/2014 [Vgl. @trianon_gmbh_wirtschaftsprufungsgesellschaft_unternehmensbewertung_2024] an, dass bei der objektiven Unternehmensbewertung nach dem CAPM keine weiteren pauschalen Zuschläge auf den Kapitalisierungszins angewendet werden sollten.
+
+Weiter fällt auf, dass die Wahl der Unternehmen in der Vergleichsgruppe und dem daraus berechneten Intervall $k_{EK} \in [6{,}37\, \%; 7{,}49\, \, \%]$ nur einen geringen Einfluss auf die tatsächlichen Kapitalkosten $k_{EK}$ hat. Mit der Verwendung aller 7 Unternehmen (Surteco SE und Grammer AG) für die Berechnung von $k_{EK}$, ergibt sich $k_{EK} = 6,37 \, \%$, wobei mit ausschließlich signifikanten Unternehmen ($p < 0,001$) $k_{EK} = 7,49 \, \%$ berechnet wird. Eine ausführlichere Betrachtung aller Parameterkombinationen zwischen der Marktrisikoprämie und der Unternehmen in der Vergleichsgruppe kann im Anhang (@fig-heatmap-sensitivitaet) eingesehen werden.
+
+Die Rundungskonvention des IDW hat mit einem Intervall von $k_{EK} \in [7{,}13\, \%; 7{,}24\, \, \%]$ den geringsten Einfluss, wobei $k_{EK} = 7,24 \, \%$ den ungerundeten $r_f$ beachtet.
+
+## Probleme der Datenerhebung
+
+Aufgrund der geringen Liquidität der Delignit Aktie bleibt der Kurs künstlich starr. Da ökonomische Einflussfaktoren bei einer liquiden Aktie den Kurs schwanken lassen würden, wäre hierbei die statistische Erfassung der Bewegungen möglich. Wenn aber entgegen der Marktbewegung die Bewegung der Delignit Aktie aus bleibt, wird das $\beta$ der Aktie künstlich nach unten getrieben, was durch den Thin-Trading-Effekt erklärt wird [Vgl. @scholes_estimating_1977, 316]. Die Wahl von täglichen Renditen als Bewertungsmaßstab würde dieses Problem zusätzlich verschlimmern. Wie weiter oben erwähnt, konnte dieser Effekt durch ein extrem niedriges $R^2 = 0,017$ und einen sehr hohen $p$-Wert von $0,321$ bestätigt werden. Veranschaulicht wird dieser Effekt durch die Verwendung täglicher Aktienrenditen für die Delignit AG der letzten 5 Jahre.
+
+```{r}
+#| include: false
+#| label: yfinance-delignit-daily
+
+# Visualisierung des Thin-Tradings, Vergleich täglicher zu monatlichen Daten
+
+ticker_delignit <- "DLX.DE"
+ticker_DAX <- "^GDAXI"
+
+end_date <- as.Date("2025-12-31")
+start_date <- as.Date("2021-01-01")
+
+asset_prices_delignit_daily <- tq_get(
+  ticker_delignit,
+  from = start_date,
+  to = end_date
+  )
+
+index_prices_daily <- tq_get(
+  ticker_DAX,
+  from = start_date,
+  to = end_date
+  )
+
+asset_returns_delignit_daily <- asset_prices_delignit_daily |>
+  tq_transmute(
+    select = adjusted,
+    mutate_fun = periodReturn,
+    period = "daily",
+    col_rename = "asset_return"
+  )
+
+index_returns_daily <- index_prices_daily |>
+  tq_transmute(
+    select = adjusted,
+    mutate_fun = periodReturn,
+    period = "daily",
+    col_rename = "index_return"
+  )
+
+regression_dlx_dax_daily <- left_join(
+  asset_returns_delignit_daily,
+  index_returns_daily,
+  by = "date"
+  ) |>
+  drop_na()
+
+model_dlx_dax_daily <- lm(
+  asset_return ~ index_return,
+  data = regression_dlx_dax_daily
+)
+```
+
+Wie in Tabelle \ref{tab:vergleich-daily-monthly} im Anhang zu erkennen, wird das $\beta = 0,195$ bei täglichen Daten noch weiter nach unten verzerrt. Es lässt sich auch durch einen gesunkenen $R^2$-Wert von $0,005$ feststellen, dass mehr Daten in diesem Fall zu einer schlechteren Aussagekraft des Modells führen. Die scheinbar gestiegene Signifikanz ist dabei nur ein mechanischer Effekt aufgrund von mehr Datenpunkten. Die Verwendung von wöchentlichen Daten wurde diesbezüglich nicht in Betracht gezogen, da das Thin-Trading-Problem weiterhin bestanden hätte. Aus diesem Grund wurde der Vergleichsgruppenansatz gewählt, da Unternehmen ausgesucht wurden, welche die gleichen Sparten abdecken, eine höhere Liquidität aufweisen, aber dennoch in ähnlichen operativen Dimensionen agieren.
+
+In den Analysen wurde jeweils ein Zeitraum von 5 Jahren gewählt, um die Aktien gegen den DAX zu regressieren. Hierbei hätte auch ein Fenster von 10 Jahren gewählt werden können, da hierdurch mehr Marktzyklen mit in die Berechnungen eingeflossen wären. Der 5-Jahres-Zeitraum erscheint jedoch als passender, da dieser die aktuelle Unternehmensstruktur besser approximiert als längere Zeiträume, welche eventuell das Risikoprofil der Delignit AG verzerrend widerspiegeln.
+
+Für ein Unternehmen an der Börse mit einer geringen Marktkapitalisierung wie der Delignit AG scheint es naheliegend zu sein, den SDAX als Index zu nutzen. Aufgrund der im SDAX gelisteten Unternehmen, die eine geringere Marktkapitalisierung haben, würde somit die Size-Prämie indirekt schon mit reingerechnet. Dies ist jedoch nicht vorteilhaft, da die Vergleichsunternehmen eine vergleichsweise geringe Marktkapitalisierung haben und hier auch die Size-Prämie greift. Eine komplette Isolierung der Size-Prämie ist somit nicht möglich, da die Vergleichsunternehmen auch eine implizite Size-Prämie besitzen aufgrund ihrer geringen Marktkapitalisierung.
+
+# Fazit
+
+Nachdem nun alle Berechnungen durchgeführt wurden, ergibt sich ein eindeutiges Bild. Mit einem risikolosen Stichtagszins $r_f = 3,25 \, \%$, den Fremdkapitalkosten $r_d = 3,65 \, \%$ und den Eigenkapitalkosten $k_{EK}$ in Höhe von $7,13 \, \%$ zeigt sich, dass die Delignit AG zum Stichtag des 01.01.2026 eine gemäßigte Kapitalkostenposition einnimmt. Der risikolose Zins liegt dabei in einem normalen Bereich und die Fremdkapitalkosten siedeln sich im unteren Spektrum an, was in dieser Arbeit deutlich diskutiert wurde. Gerechtfertigt wird dies durch die Nettocash-Position und den hohen Zinsdeckungsgrad $ICR = 13,344$. Auch die Eigenkapitalkosten bestätigen dies. Während verschiedene Parameter $k_{EK}$ deutlich beeinflussen können, wurde in dieser Arbeit ein zurückhaltender Ansatz verfolgt, da auf eine Size-Prämie verzichtet wurde und die Marktrisikoprämie mit einem historischen risikolosen Zins und einem 25-jährigen Renditezeitraum berechnet wurde, wobei die Arbeit die möglichen Folgen der Änderung von Parametern beleuchtet hat. Mit dieser Grundlage und den berechneten Werten kann nun eine DCF-Bewertung der Unternehmung durchgeführt werden. Es sollte darauf geachtet werden, dass einzusetzende Werte hinterfragt werden, wobei die Sensitivitätsanalyse eine unterstützende Position einnimmt.
+
+\newpage
+
+# Anhang {.unnumbered}
+
+```{r}
+#| label: fig-interest-curve
+#| fig-cap: "Die Zinsstrukturkurve deutscher Staatsanleihen mit 30 Jahren Restlaufzeit, gemittelt über die Tageswerte der letzten drei Monate."
+#| fig-scap: "Zinsstrukturkurve deutscher Staatsanleihen."
+#| out.width: "80%"
+#| fig.align: "center"
+
+# Zinsstrukturkurve Oktober bis Dezember 2025
+
+risk_free_interest_plot <- ggplot(
+  risk_free_interest_3_months,
+  aes(
+    x = dates,
+    y = rates
+    )
+  ) +
+  geom_line(
+    color = "black",
+    size = 0.6
+  ) +
+  geom_hline(
+    yintercept = mean_risk_free_interest_3_months,
+    linetype = "dotted",
+    color = "blue",
+    size = 1
+  ) +
+  geom_hline(
+    yintercept = rounded_risk_free_interest_3_months,
+    linetype = "dashed",
+    color = "darkred",
+    size = 1
+  ) +
+  geom_point() +
+  labs(
+    x = "Datum",
+    y = "Zinssatz in %"
+  ) +
+  scale_x_date(
+    date_labels = "%B",
+    date_breaks = "1 month"
+  ) +
+  annotate(
+    "text",
+    x = max(risk_free_interest_3_months$dates),
+    y = mean_risk_free_interest_3_months,
+    label = paste0(
+      "Arithmetisches Mittel (",
+      formatC(
+        mean_risk_free_interest_3_months,
+        digits = 2,
+        format = "f",
+        decimal.mark = ","),
+        "%)"
+      ),
+    color = "blue",
+    vjust = -1,
+    hjust = 1
+  ) +
+  annotate(
+    "text",
+    x = max(risk_free_interest_3_months$dates),
+    y = rounded_risk_free_interest_3_months,
+    label = paste0(
+      "IDW Basiszinssatz (",
+      formatC(
+        rounded_risk_free_interest_3_months,
+        digits = 2,
+        format = "f",
+        decimal.mark = ","),
+        "%)"
+        ),
+    color = "darkred",
+    vjust = -1,
+    hjust = 1
+  ) +
+  theme_minimal() +
+  theme(
+    text = element_text(family = "NewCM10")
+  )
+```
+
+```{r}
+#| label: fig-return-curve
+#| fig-cap: "Der Vergleich der kumulierten DAX-Renditekurve zwischen 2001 und 2025, sowie 2006 und 2025. Erkennbar ist hierbei, dass abhängig vom Zeitrahmen, die Marktrendite durch verschiedene Einschneidungen beeinflusst wird. In dem Zeitraum von 2001 bis 2025 ist erkennbar, dass die Dotcom-Blase deutlichen Einfluss auf die durchschnittliche Rendite hat, wobei dies nicht der Fall ist, wenn man einen kleineren Zeitraum wählt, wie es etwa in der Grafik auf der linken Seite der Fall ist, wo die durchschnittliche Rendite von 2006 bis 2025 berücksichtigt wird."
+#| fig-scap: "Kumulierte DAX-Renditekurven."
+#| out.width: "80%"
+#| fig.align: "center"
+
+# Jahresrenditen einfärben und kumulativen Mittelwert berechnen
+
+dax_plot_return_2001 <- dax_return_2001 |>
+  mutate(
+    color = ifelse(
+      Rendite >= 0,
+      "positive",
+      "negative"
+      ),
+      expanding_mean = cummean(Rendite)
+    )
+
+# Linke Grafik: 2001-2025 mit Dotcom-Blase
+
+dax_plot_return_2001_gg <- ggplot(
+  dax_plot_return_2001,
+  aes(
+    x = date,
+    y = Rendite,
+    fill = color
+    )
+  ) +
+  geom_col() +
+  scale_fill_manual(
+    values = c(
+    "positive" = "#75C25F",
+    "negative" = "#ED4321"
+      )
+  )+
+  geom_line(
+    aes(
+      y = expanding_mean,
+      group = 1
+      ),
+    color = "black",
+    size = 1
+  ) +
+    geom_hline(
+      yintercept = historical_return_2001,
+      linetype = "dotted",
+      color = "blue",
+      size = 1
+  )+
+  scale_y_continuous(
+    labels = percent,
+    limits = c(
+      -0.45,
+      0.4
+      )
+  ) +
+  labs(
+    x = "Datum",
+    y = "Rendite"
+  ) +
+  theme_minimal() +
+  theme(
+    text = element_text(family = "NewCM10"),
+    legend.position = "none"
+)
+
+# Rechte Grafik: 2006-2025 ohne Dotcom-Blase
+
+dax_plot_return_2006 <- dax_return_2006 |>
+  mutate(
+    color = ifelse(
+      Rendite >= 0,
+      "positive",
+      "negative"
+      ),
+    expanding_mean = cummean(Rendite)
+    )
+
+dax_plot_return_2006_gg <- ggplot(
+  dax_plot_return_2006,
+  aes(
+    x = date,
+    y = Rendite,
+    fill = color
+  )
+  ) +
+  geom_col() +
+  scale_fill_manual(
+    values = c(
+      "positive" = "#75C25F",
+      "negative" = "#ED4321"
+      )
+  )+
+  geom_line(
+    aes(
+      y = expanding_mean,
+      group = 1
+      ),
+    color = "black",
+    size = 1
+  ) +
+  geom_hline(
+    yintercept = historical_return_2006,
+    linetype = "dotted",
+    color = "blue",
+    size = 1
+  )+
+  scale_y_continuous(
+    labels = percent,
+    limits = c(
+      -0.45,
+      0.4
+      )
+  ) +
+  labs(x = "Datum") +
+  theme_minimal() +
+  theme(
+    text = element_text(family = "NewCM10"),
+    axis.title.y = element_blank(),
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank()
+)
+
+# Beide Grafiken nebeneinander mit patchwork zusammenführen
+
+dax_plot_return_2001_gg + dax_plot_return_2006_gg +
+  plot_layout(
+    guides = "collect"
+  ) +
+  theme(
+    legend.position = "none"
+  )
+```
+
+```{r}
+#| label: fig-delignit-einzelplot
+#| fig-cap: "Regression der Delignit AG gegen den DAX. Monatliche Renditen, 2021–2025."
+#| fig-scap: "Regression der Delignit AG gegen den DAX."
+
+# Schätzer aus betas-Objekt beziehen
+
+dlx_label <- betas |>
+  filter(firma == "Delignit AG") |>
+  pull(label)
+
+# Streudiagramm mit Regressionsgerade
+
+regression_dlx_dax |>
+  ggplot(
+    aes(
+      x = index_return,
+      y = asset_return
+      )
+    ) +
+    geom_point(
+    color = "grey30",
+    alpha = 0.6,
+    size  = 2
+    ) +
+    geom_smooth(
+      method    = "lm",
+      color     = "#ED4321",
+      linewidth = 1,
+      se = FALSE
+    ) +
+    geom_label(
+      aes(label = dlx_label),
+      x = Inf,
+      y = -Inf,
+      hjust = 1.05,
+      vjust = -0.3,
+      size = 2.8,
+      color = "grey20",
+      fill = "white",
+      label.size = 0.2,
+      parse = FALSE,
+      inherit.aes = FALSE
+    ) +
+    scale_x_continuous(labels = percent) +
+    scale_y_continuous(labels = percent) +
+    labs(
+      x = "DAX Monatsrendite",
+      y = "Delignit AG Monatsrendite"
+    ) +
+    theme_minimal() +
+    theme(
+      text = element_text(family = "NewCM10"),
+      plot.subtitle = element_text(color = "grey40", size = 9)
+    )
+```
+
+```{r}
+#| label: fig-facet-plot
+#| fig-cap: "Regressionen der Vergleichsgruppe gegen den DAX. Delignit AG (rot) als Zielunternehmen hervorgehoben."
+#| fig-scap: "Regressionen der Vergleichsgruppe gegen den DAX."
+
+# Regression jedes Unternehmens gegen den DAX
+
+# Delignit AG dabei rot markiert
+
+all_returns |>
+  left_join(betas, by = "firma") |>
+  ggplot(
+    aes(
+      x = index_return,
+      y = asset_return
+      )
+    ) +
+    geom_point(
+      color = "grey30",
+      alpha = 0.5,
+      size  = 1.5
+    ) +
+    geom_smooth(
+      aes(color = is_target),
+      method = "lm",
+      linewidth = 1,
+      se = FALSE
+    ) +
+    geom_label(
+      data = betas,
+      aes(label = label),
+      x = Inf,
+      y = -Inf,
+      hjust = 1.05,
+      vjust = -0.3,
+      size = 2.8,
+      color = "grey20",
+      fill = "white",
+      label.size  = 0.2,
+      parse = FALSE,
+      inherit.aes = FALSE
+    ) +
+    scale_color_manual(
+      values = c(
+        "TRUE" = "#ED4321",
+        "FALSE" = "#75C25F"
+        )
+    ) +
+    scale_fill_manual(
+      values = c(
+        "TRUE" = "#ED4321",
+        "FALSE" = "#75C25F"
+        )
+    ) +
+    scale_x_continuous(labels = percent) +
+    scale_y_continuous(labels = percent) +
+    facet_wrap(~firma, ncol = 3) +
+    labs(
+      x = "DAX Monatsrendite",
+      y = "Aktienrendite"
+    ) +
+    theme_minimal() +
+    theme(
+      text = element_text(family = "NewCM10"),
+      legend.position = "none",
+      strip.text = element_text(face = "bold", size = 9),
+      plot.subtitle = element_text(color = "grey40", size = 9)
+    )
+```
+
+```{r}
+#| label: fk-table
+
+# Übersicht der verzinslichen Positionen der Unternehmen in der Vergleichsgruppe
+
+df <- data.frame(
+  Unternehmen = c(
+    "Steico SE\\textsuperscript{1}", 
+    "JOST Werke SE\\textsuperscript{2}",
+    "Uzin Utz SE", 
+    "Vossloh AG\\textsuperscript{3}", 
+    "Grammer AG\\textsuperscript{4}", 
+    "Surteco SE", 
+    "PWO AG\\textsuperscript{5}"
+    ),
+  LT_Finanz = c(
+    571000,
+    622707000,
+    33245000,
+    490000000,
+    504920000,
+    184432000,
+    62128000), 
+  LT_Lease = c(
+    976000,
+    79454000,
+    6135000,
+    42600000,
+    54272000,
+    17777000,
+    14044000),
+  ST_Finanz = c(
+    150475000,
+    118200000,
+    36656000,
+    142100000,
+    43358000,
+    184499000,
+    25239000), 
+  ST_Lease = c(
+    0,
+    0,
+    4240000,
+    18400000,
+    16729000,
+    6204000,
+    6599000),
+  Gesamt_FK = c(
+    152004564,
+    820361000,
+    80275000,
+    693100000,
+    615502000,
+    392912000,
+    108010000)
+)
+
+colnames(df) <- c(
+  "Unternehmen",
+  "Langfristige Finanzverb.",
+  "Langfristige Leasingverb.", 
+  "Kurzfristige Finanzverb.",
+  "Kurzfristige Leasingverb.",
+  "Gesamt FK"
+  )
+
+# Stilisierung, Inkludierung von Fußnoten
+
+kable(df, 
+      format = "latex", 
+      booktabs = TRUE, 
+      caption = "Detaillierte Finanzverbindlichkeiten der Vergleichsgruppe.",
+      format.args = list(
+        big.mark = ".",
+        decimal.mark = ","
+        ),
+      align = "lrrrrr",
+      escape = FALSE,
+      label = "fktable"
+      ) |>
+  kable_styling(
+    latex_options = c(
+      "striped",
+      "HOLD",
+      "scale_down"
+      )
+    ) |>
+  column_spec(
+    1,
+    bold = TRUE
+    ) |>
+  add_header_above(
+    c(" " = 1,
+    "Langfristig" = 2,
+    "Kurzfristig" = 2,
+    " " = 1
+      )
+    ) |>
+  footnote(
+    general = "Alle Beträge in Tausend Euro. Detaillierte Herleitungen basieren auf den jeweiligen Geschäftsberichten 2025/2026.",
+    number = c(
+      "Steico SE: Langfristige Finanzverb. inkludieren die kurzfristigen Verbindlichkeiten gegenüber Kreditinstituten (Vgl. Geschäftsbericht 2025, S. 31). Gleiches gilt für Leasingverbindlichkeiten. (Vgl. Geschäftsbericht 2025, S. 43)",
+      "JOST Werke SE: Langfristige Finanzverb. inkludieren Sonstige Verbindlichkeiten gegenüber Kreditinstituten. Gleiches gilt für Leasingverbindlichkeiten (Vgl. Geschäftsbericht 2025, S. 137).",
+      "Vossloh AG: Langfristige Finanzverb. inkludieren Wechselverbindlichkeiten (400); Kurzfristige Finanzverb. inkludieren Bankverbindlichkeiten (140.900), Wechselverbindlichkeiten (1.000) und Verb. gegenüber verbundenen Unternehmen (200) (Vgl. Geschäftsbericht 2025, S. 192).",
+      "Grammer AG: Langfristige Finanzverb. setzen sich zusammen aus regulären Finanzverbindlichkeiten (375.343) und Gesellschafterdarlehen (129.577) (Vgl. Geschäftsbericht 2025, S. 186).",
+      "PWO AG: Kurzfristige Finanzverb. beinhalten Bankverbindlichkeiten (12.806) und Verbindlichkeiten aus Schuldscheindarlehen (12.433) (Vgl. Geschäftsbericht 2025, S. 92)."
+      ),
+    threeparttable = TRUE,
+    escape = FALSE 
+  )
+```
+
+```{r}
+#| label: fig-heatmap-sensitivitaet
+#| fig-cap: "Matrix der Eigenkapitalkosten (k_EK) nach Marktrisikoprämie und Beta-Szenario. Basiswert fett umrandet."
+#| fig-scap: "Eigenkapitalkostenmatrix."
+
+# Alle Kombinationen aus MRP-Szenarien und Beta-Szenarien berechnen
+
+# Basis dabei mit is_basis markiert
+
+szen_alle   <- "alle"
+szen_ohne   <- "ohne_gs"
+szen_signif <- "signif"
+
+beta_szenarien <- setNames(
+  c(
+    beta_alle,
+    beta_ohne_gs,
+    beta_signif
+    ),
+  c(
+    szen_alle,
+    szen_ohne,
+    szen_signif
+    )
+)
+
+heatmap_data <- expand_grid(
+  mrp = mrp_werte,
+  szenario = names(beta_szenarien)
+  ) |>
+  mutate(
+    beta = beta_szenarien[szenario],
+    k_ek = k_ek_fn(rf_base, mrp, beta),
+    mrp_label  = paste0(formatC(
+      mrp * 100,
+      digits = 3,
+      format = "f",
+      decimal.mark = ","),
+      "%"
+      ),
+    k_ek_label = paste0(
+      formatC(
+        k_ek * 100,
+        digits = 2,
+        format = "f",
+        decimal.mark = ","),
+        "%"
+        ),
+    is_basis = (mrp == mrp_base & szenario == "ohne_gs"),
+    szenario = fct_relevel(
+      szenario,
+      "alle",
+      "ohne_gs",
+      "signif"),
+    mrp_label = fct_reorder(
+      mrp_label,
+      mrp
+      )
+  )
+
+# geom_tile um Basiswert zu markieren
+
+ggplot(
+  heatmap_data,
+  aes(
+    x = szenario,
+    y = mrp_label,
+    fill = k_ek
+    )
+    ) +
+  geom_tile(
+    color = "white",
+    linewidth = 0.8
+    ) +
+  geom_tile(
+    data = filter(
+      heatmap_data,
+      is_basis
+      ),
+    color = "#ED4321",
+    linewidth = 1.5,
+    fill = NA
+  ) +
+  geom_text(
+    aes(
+      label = k_ek_label,
+      fontface = ifelse(
+        is_basis,
+        "bold",
+        "plain"
+        )
+      ),
+    size = 4
+  ) +
+  scale_fill_gradient2(
+    low = "#75C25F",
+    mid = "lightyellow",
+    high = "#ED4321",
+    midpoint = k_ek_basis,
+    labels = percent
+  ) +
+  scale_x_discrete(
+    labels = c(
+      "alle" = bquote(atop("Alle 7 Unternehmen")),
+      "ohne_gs" = expression(atop("Ohne Grammer & Surteco")),
+      "signif"  = expression(atop("Nur signifikante Unternehmen"))
+      )
+  ) +
+  labs(
+    x = "Vergleichsgruppe",
+    y = "Marktrisikoprämie",
+    fill = expression(k[EK])
+  ) +
+  theme_minimal() +
+  theme(
+    text = element_text(family = "NewCM10"),
+    plot.subtitle = element_text(
+      color = "grey40",
+      size = 9
+      ),
+    axis.text.x = element_text(
+      size = 8,
+      lineheight = 1.2
+      ),
+    legend.position = "none"
+  )
+```
+
+```{r}
+#| echo: false
+#| label: vergleich-daily-monthly
+
+# Vergleich monatlicher vs. täglicher Beta-Schätzung
+# veranschaulicht Thin-Trading-Effekt bei täglicher Frequenz
+
+modelsummary(
+  list(
+    "Monatlich (60 Obs.)" = model_dlx_dax,
+    "Täglich (~1250 Obs.)" = model_dlx_dax_daily
+    ),
+  stars = TRUE,
+  statistic = NULL,
+  coef_omit = "(Intercept)",
+  gof_map = c(
+    "r.squared",
+    "adj.r.squared"
+    ),
+  title = "Vergleich monatlicher vs. täglicher Beta-Schätzung (Delignit AG).",
+  output = "kableExtra",
+  coef_rename = c("index_return" = "DAX-Rendite")
+  ) |>
+  kable_styling(
+    latex_options = c(
+      "striped",
+      "hold_position"
+      )
+  ) |>
+  column_spec(
+    1,
+    bold = TRUE
+  )
+```
+
+## Quellcode {.unnumbered .unlisted}
+
+Der gesamte Quellcode kann im beigefügten Projektverzeichnis eingesehen werden.
+
+\newpage
+
+# Literaturverzeichnis {.unnumbered}
+
+::: {#refs}
+:::
+
+```{=latex}
+\newpage
+\thispagestyle{empty}
+\section*{Selbstständigkeitserklärung}
+Ich erkläre hiermit, dass ich die vorliegende Abschlussarbeit selbstständig, ohne unzulässige fremde Hilfe und unter Beachtung der allgemeinen Grundsätze guter wissenschaftlicher Praxis verfasst sowie keine anderen als die angegebenen Quellen und erlaubten Hilfsmittel benutzt habe. Die aus fremden Quellen direkt oder indirekt übernommenen Texte, Gedankengänge, Konzepte, Grafiken usw. habe ich in meinen Ausführungen als solche eindeutig gekennzeichnet und mit vollständigen Verweisen auf die jeweilige Quelle versehen. Alle weiteren Inhalte dieser Arbeit (Textteile, Abbildungen, Tabellen etc.) ohne entsprechende Verweise stammen im urheberrechtlichen Sinn von mir. Ich versichere zudem, dass die vorliegende Abschlussarbeit in gleicher oder ähnlicher Form noch nicht in diesem oder einem anderen Studiengang als Prüfungsleistung vorgelegt und/oder veröffentlicht worden ist. Mir ist bewusst, dass die Nutzung maschinell generierter Inhalte keine Garantie für deren Qualität und Richtigkeit gewährleistet. Ich versichere daher, dass ich generierende KI-Werkzeuge lediglich als Hilfsmittel verwendet habe und in der vorliegenden Arbeit mein eigener geistiger und gestalterischer Anteil überwiegt. Ich verantworte die Übernahme jeglicher von mir verwendeter maschinell generierter Inhalte vollumfänglich selbst. Ich versichere, dass ich alle verwendeten KI-gestützten Hilfsmittel aufgeführt und deren Verwendung erläutert und reflektiert habe. Folgende KI-gestützten Hilfsmittel wurden zur Erstellung der Arbeit verwendet:
+
+\vspace{0.5cm}
+
+\begingroup
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.4}
+\footnotesize
+\noindent
+\begin{tabularx}{\linewidth}{@{}p{1.8cm} p{2.6cm} c X@{}}
+\toprule
+\textbf{KI-Tool} & \textbf{Kapitel / Tabelle / Abbildung} & \textbf{Umfang} & \textbf{Verwendungszweck} \\
+\midrule
+Claude, Gemini & Kap.~3--6, Anhang (Berechnungscode) & ca.\ 10\,\% & Gegenprüfung und Debugging des R-Codes für Berechnungen und Regressionen \\
+Claude, Gemini & Abbildungen (Anhang) & ca.\ 30\,\% & Stilisierung und Layout der Grafiken (Themes, Farben, Achsen, Annotationen); Debugging des Visualisierungscodes \\
+Claude, Gemini & Tabellen & ca.\ 15\,\% & Formatierung und Debugging des Codes zur Tabellenerstellung (kableExtra/booktabs) \\
+Claude, Gemini & gesamte Arbeit & ca.\ 10\,\% & Recherche und Auffinden von Literatur und Daten \\
+Claude, Gemini & gesamte Arbeit & ca.\ 10\,\% & Sprachliche Optimierung und Korrektur von Textpassagen, Übersetzung von Textteilen \\
+\bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{1.5cm}
+\noindent Halle (Saale), den 2. Juni 2026
+```
